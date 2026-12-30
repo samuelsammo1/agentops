@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentOps | Command Centre</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090e1a;color:#edf3ff;font-family:Arial,sans-serif}
+header{padding:25px 5%;border-bottom:1px solid #26344a;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:23px;margin:0}
+main{max-width:1200px;margin:35px auto;padding:0 20px}
+.muted{color:#91a1b9;font-size:13px}
+.status{color:#34d399;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin:25px 0}
+.card{background:#111a2b;border:1px solid #26344a;border-radius:12px;padding:20px;margin-bottom:18px}
+.metric{font-size:30px;font-weight:bold;margin:12px 0}
+.columns{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+h2{font-size:16px;margin:0 0 18px}
+input,textarea,select{width:100%;padding:12px;margin:7px 0 15px;background:#0c1524;color:white;border:1px solid #34445b;border-radius:7px}
+textarea{min-height:75px}
+label{font-size:12px;color:#91a1b9}
+button{background:#2563eb;color:white;border:0;border-radius:7px;padding:12px 17px;cursor:pointer}
+button:disabled{opacity:.5}
+.item{padding:14px 0;border-bottom:1px solid #26344a;font-size:13px}
+.task-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.task-controls button,.task-controls select{background:#26344a;color:#e5e7eb;border:1px solid #475569;border-radius:6px;padding:6px 9px}
+
+.tag{display:inline-block;padding:4px 8px;margin-top:8px;border-radius:20px;background:#26344a;font-size:10px}
+.notice{color:#91a1b9;font-size:12px;line-height:1.6}
+@media(max-width:750px){.grid{grid-template-columns:repeat(2,1fr)}.columns{grid-template-columns:1fr}}
+
+.github-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:15px 0}
+.github-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}
+.github-metric{background:#0c1524;padding:13px;border-radius:8px}
+.github-metric strong{display:block;font-size:23px;margin-top:7px}
+.github-link{color:#93c5fd;text-decoration:none}
+.github-link:hover{text-decoration:underline}
+.github-item{padding:13px 0;border-bottom:1px solid #26344a;font-size:13px}
+.github-error{color:#fb7185}
+.github-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.github-refresh{font-size:11px;color:#91a1b9}
+@media(max-width:750px){.github-grid{grid-template-columns:1fr}.github-metrics{grid-template-columns:repeat(2,1fr)}}
+
+
+/* AGENTOPS_GEMINI_CHAT_STYLES */
+.ai-chat-card{min-width:0}
+.ai-chat-heading,.ai-chat-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ai-messages{height:310px;overflow-y:auto;background:#0c1524;border:1px solid #26344a;border-radius:9px;padding:13px;margin:14px 0}
+.ai-message{padding:12px;margin:8px 0;border-radius:9px;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-message.user{background:#17315a;margin-left:22px}
+.ai-message.assistant{background:#172337;margin-right:12px}
+.ai-message-label{font-size:10px;color:#93c5fd;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+.ai-quick-prompts{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 15px}
+.ai-prompt{background:#26344a;font-size:11px;padding:9px 11px}
+.ai-chat-actions{margin:5px 0}
+.ai-chat-actions .muted{flex:1;min-width:150px}
+#aiMessage{min-height:65px;resize:vertical}
+@media(max-width:750px){.ai-messages{height:280px}.ai-chat-actions button{width:100%}}
+
+
+[hidden]{display:none!important}
+.auth-wrap{max-width:460px;margin:65px auto;padding:0 20px}
+.auth-card{background:#111a2b;border:1px solid #26344a;border-radius:14px;padding:28px}
+.auth-card h2{font-size:21px;margin-bottom:8px}
+.auth-card button{width:100%;margin-top:8px}
+.auth-switch{background:transparent;color:#93c5fd;padding:8px}
+.auth-error{color:#fb7185;font-size:13px;min-height:20px;margin:10px 0}
+.auth-success{color:#34d399;font-size:13px;margin:10px 0}
+.account-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.account-email{font-size:12px;color:#91a1b9}
+.logout-button{padding:8px 12px;font-size:12px;background:#26344a}
+@media(max-width:600px){
+ header{gap:12px;align-items:flex-start;flex-wrap:wrap}
+ .auth-wrap{margin:30px auto}
+ .auth-card{padding:20px}
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>✳ AgentOps</h1>
+  <div class="account-bar">
+    <span class="status" id="status">Please sign in</span>
+    <span class="account-email" id="accountEmail" hidden></span>
+    <button type="button" class="logout-button" id="logoutButton" hidden>Log out</button>
+  </div>
+</header>
+
+<section class="auth-wrap" id="authPanel">
+  <div class="auth-card">
+    <h2 id="authTitle">Welcome back</h2>
+    <p class="muted" id="authDescription">Sign in to access your private AgentOps workspace.</p>
+
+    <form id="loginForm">
+      <label for="loginEmail">Email address</label>
+      <input id="loginEmail" type="email" autocomplete="username"
+        required maxlength="254" placeholder="you@example.com">
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password"
+        required minlength="12" maxlength="128" placeholder="Your password">
+      <button id="loginButton" type="submit">Sign in</button>
+    </form>
+
+    <form id="registerForm" hidden>
+      <label for="registerEmail">Email address</label>
+      <input id="registerEmail" type="email" autocomplete="email"
+        required maxlength="254" placeholder="you@example.com">
+      <label for="registerPassword">Password</label>
+      <input id="registerPassword" type="password" autocomplete="new-password"
+        required minlength="12" maxlength="128" placeholder="At least 12 characters">
+      <button id="registerButton" type="submit">Create account</button>
+    </form>
+
+    <p id="authMessage" class="auth-error" role="alert" aria-live="polite"></p>
+    <p class="muted" id="authSwitchText">New to AgentOps?</p>
+    <button type="button" class="auth-switch" id="authSwitch">Create an account</button>
+  </div>
+</section>
+
+<main id="dashboard" hidden>
+  <h1>Command Centre</h1>
+  <p class="muted">Monitor tasks, manage operations and track activity.</p>
+
+  <section class="grid">
+    <div class="card"><span class="muted">Total Tasks</span><div class="metric" id="total">—</div></div>
+    <div class="card"><span class="muted">Pending Tasks</span><div class="metric" id="pending">—</div></div>
+    <div class="card"><span class="muted">High Priority</span><div class="metric" id="high">—</div></div>
+    <div class="card"><span class="muted">Activities</span><div class="metric" id="activities">—</div></div>
+  </section>
+
+  <section class="columns">
+    <div class="card">
+      <h2>Task Management</h2>
+      <div id="tasks" class="muted">Loading tasks...</div>
+    </div>
+    <div class="card">
+      <h2>Create a Task</h2>
+      <form id="taskForm">
+        <label>Task title</label>
+        <input id="title" required maxlength="200" placeholder="Enter task title">
+        <label>Description</label>
+        <textarea id="description" maxlength="2000" placeholder="Task details"></textarea>
+        <label>Priority</label>
+        <select id="priority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+        <button id="submit" type="submit">Create Task</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Recent Activity</h2>
+      <div id="activity" class="muted">Loading activity...</div>
+    </div>
+    <!-- AGENTOPS_GEMINI_CHAT_UI -->
+    <div class="card ai-chat-card">
+      <div class="ai-chat-heading">
+        <h2>AI Command Centre</h2>
+        <span class="tag">Gemini connected</span>
+      </div>
+      <p class="notice">Ask AgentOps to analyze your tasks, activity and GitHub repository.</p>
+      <div id="aiMessages" class="ai-messages" role="log" aria-live="polite"></div>
+      <div class="ai-quick-prompts">
+        <button type="button" class="ai-prompt" data-ai-prompt="Summarize my current tasks and identify the highest priority.">Analyze tasks</button>
+        <button type="button" class="ai-prompt" data-ai-prompt="Review my recent GitHub activity and identify important observations.">Review GitHub</button>
+        <button type="button" class="ai-prompt" data-ai-prompt="Recommend my next three operational priorities based on the available data.">Next priorities</button>
+      </div>
+      <form id="aiChatForm">
+        <label for="aiMessage">Your message</label>
+        <textarea id="aiMessage" maxlength="4000" rows="3" placeholder="Ask AgentOps anything about your operations..." required></textarea>
+        <div class="ai-chat-actions">
+          <span id="aiChatStatus" class="muted">AI is read-only. No actions will be executed.</span>
+          <button id="aiSend" type="submit">Send message</button>
+        </div>
+      </form>
+      <p class="notice">AI recommendations require your review. AgentOps cannot execute commands or modify tasks or GitHub through this chat.</p>
+    </div>
+  </section>
+
+<section class="card" id="githubSection" hidden>
+  <div class="github-heading">
+    <h2>GitHub Intelligence</h2>
+    <span class="github-refresh" id="githubUpdated">Loading GitHub data...</span>
+  </div>
+  <div id="githubRepository" class="muted">Loading repository...</div>
+  <div class="github-grid">
+    <div class="card">
+      <h2>Recent Commits</h2>
+      <div id="githubCommits" class="muted">Loading commits...</div>
+    </div>
+    <div class="card">
+      <h2>Issues</h2>
+      <div id="githubIssues" class="muted">Loading issues...</div>
+    </div>
+    <div class="card">
+      <h2>Pull Requests</h2>
+      <div id="githubPulls" class="muted">Loading pull requests...</div>
+    </div>
+    <div class="card">
+      <h2>Integration Status</h2>
+      <p id="githubStatus" class="muted">Checking GitHub connection...</p>
+      <p class="notice">Read-only integration. No repository changes are made by this dashboard.</p>
+    </div>
+  </div>
+</section>
+
+  <p class="muted">AgentOps · Powered by Fly.io Sprites · API v0.1.0</p>
+</main>
+<script>
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let csrfToken = null;
+let taskTimer = null;
+let githubTimer = null;
+let sessionEnding = false;
+
+const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
+  "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+}[c]));
+
+function stopPolling() {
+  if (taskTimer) clearInterval(taskTimer);
+  if (githubTimer) clearInterval(githubTimer);
+  taskTimer = null;
+  githubTimer = null;
+}
+
+function showAuth(message = "") {
+  stopPolling();
+  currentUser = null;
+  csrfToken = null;
+  $("dashboard").hidden = true;
+  $("authPanel").hidden = false;
+  $("accountEmail").hidden = true;
+  $("logoutButton").hidden = true;
+  $("githubSection").hidden = true;
+  $("status").textContent = "Please sign in";
+  $("authMessage").textContent = message;
+}
+
+function showSessionExpired() {
+  if (!currentUser || sessionEnding) return;
+  sessionEnding = true;
+  showAuth("Your session has expired. Please sign in again.");
+  sessionEnding = false;
+}
+
+async function api(path, options = {}) {
+  const headers = {...(options.headers || {})};
+
+  if (options.method && options.method.toUpperCase() !== "GET" &&
+      options.method.toUpperCase() !== "HEAD" && csrfToken) {
+    headers["X-CSRF-Token"] = csrfToken;
+  }
+
+  const response = await fetch(path, {
+    ...options,
+    headers,
+    credentials: "same-origin"
+  });
+
+  let data = {};
+  try {
+    data = await response.json();
+  } catch (_) {}
+
+  if (response.status === 401 && currentUser) {
+    showSessionExpired();
+  }
+
+  if (!response.ok) {
+    throw new Error(data.detail || "Request failed: " + response.status);
+  }
+
+  return data;
+}
+
+function showDashboard(user) {
+  currentUser = user;
+  $("authPanel").hidden = true;
+  $("dashboard").hidden = false;
+  $("accountEmail").textContent = user.email;
+  $("accountEmail").hidden = false;
+  $("logoutButton").hidden = false;
+  $("status").textContent = "● Signed in";
+  $("status").style.color = "#34d399";
+
+  const isAdmin = user.role === "admin";
+  $("githubSection").hidden = !isAdmin;
+
+  if (!isAdmin) {
+    $("aiChatStatus").textContent =
+      "AI is read-only and analyzes your private workspace.";
+  }
+
+  startPolling();
+}
+
+async function establishSession(data) {
+  if (!data || !data.user || !data.csrf_token) {
+    throw new Error("Authentication response was incomplete.");
+  }
+
+  currentUser = data.user;
+  csrfToken = data.csrf_token;
+  showDashboard(currentUser);
+
+  $("authMessage").textContent = "";
+  $("aiMessages").innerHTML = "";
+
+  addAIMessage(
+    "assistant",
+    "Hello! I'm your AgentOps AI assistant. I can analyze your tasks and recent activity in your private workspace. What would you like to investigate?"
+  );
+
+  await refresh();
+  if (currentUser && currentUser.role === "admin") {
+    await refreshGitHub();
+  }
+}
+
+function startPolling() {
+  stopPolling();
+  taskTimer = setInterval(() => {
+    if (currentUser) refresh();
+  }, 15000);
+
+  if (currentUser && currentUser.role === "admin") {
+    githubTimer = setInterval(() => {
+      if (currentUser && currentUser.role === "admin") refreshGitHub();
+    }, 60000);
+  }
+}
+
+function switchAuthMode(register) {
+  $("loginForm").hidden = register;
+  $("registerForm").hidden = !register;
+  $("authTitle").textContent = register ? "Create your account" : "Welcome back";
+  $("authDescription").textContent = register
+    ? "Register to create your private AgentOps workspace."
+    : "Sign in to access your private AgentOps workspace.";
+  $("authSwitchText").textContent = register
+    ? "Already have an account?"
+    : "New to AgentOps?";
+  $("authSwitch").textContent = register ? "Sign in" : "Create an account";
+  $("authMessage").textContent = "";
+}
+
+$("authSwitch").addEventListener("click", () => {
+  switchAuthMode(!$("loginForm").hidden);
+});
+
+$("loginForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("loginButton");
+  button.disabled = true;
+  button.textContent = "Signing in...";
+  $("authMessage").textContent = "";
+
+  try {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      credentials: "same-origin",
+      body: JSON.stringify({
+        email: $("loginEmail").value.trim(),
+        password: $("loginPassword").value
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Sign-in failed.");
+
+    $("loginPassword").value = "";
+    await establishSession(data);
+  } catch (error) {
+    $("authMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Sign in";
+  }
+});
+
+$("registerForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = $("registerButton");
+  button.disabled = true;
+  button.textContent = "Creating account...";
+  $("authMessage").textContent = "";
+
+  try {
+    const response = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      credentials: "same-origin",
+      body: JSON.stringify({
+        email: $("registerEmail").value.trim(),
+        password: $("registerPassword").value
+      })
+    });
+
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "Registration failed.");
+
+    $("registerPassword").value = "";
+    await establishSession(data);
+  } catch (error) {
+    $("authMessage").textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Create account";
+  }
+});
+
+$("logoutButton").addEventListener("click", async () => {
+  const button = $("logoutButton");
+  button.disabled = true;
+
+  try {
+    await api("/api/auth/logout", {method:"POST"});
+    showAuth("You have signed out.");
+  } catch (error) {
+    $("status").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+async function refresh() {
+  if (!currentUser) return;
+
+  try {
+    const [health, tasksResponse, activityResponse] = await Promise.all([
+      api("/api/health"),
+      api("/api/tasks"),
+      api("/api/activity")
+    ]);
+
+    if (!currentUser) return;
+
+    const tasks = tasksResponse.tasks || [];
+    const logs = activityResponse.activities || [];
+
+    $("status").textContent =
+      health.status === "healthy" ? "● System operational" : "System warning";
+
+    $("total").textContent = tasks.length;
+    $("pending").textContent =
+      tasks.filter(x => x.status === "pending").length;
+    $("high").textContent =
+      tasks.filter(x => ["high","urgent"].includes(x.priority)).length;
+    $("activities").textContent = logs.length;
+
+    $("tasks").innerHTML = tasks.length ? tasks.map(x => `
+      <div class="item"><strong>#${x.id} · ${esc(x.title)}</strong>
+      <p class="muted">${esc(x.description)}</p>
+      <span class="tag">${esc(x.priority)}</span><span class="tag">${esc(x.status)}</span>
+      <div class="task-controls">
+        <button type="button" data-task-action="edit" data-task-id="${Number(x.id)}">Edit</button>
+        <select aria-label="Change task status" data-task-action="status" data-task-id="${Number(x.id)}">
+          <option value="pending" ${x.status==="pending"?"selected":""}>Pending</option>
+          <option value="in_progress" ${x.status==="in_progress"?"selected":""}>In progress</option>
+          <option value="completed" ${x.status==="completed"?"selected":""}>Completed</option>
+        </select>
+        <button type="button" data-task-action="delete" data-task-id="${Number(x.id)}">Delete</button>
+      </div></div>
+    `).join("") : "No tasks yet.";
+
+    $("activity").innerHTML = logs.length ? logs.map(x => `
+      <div class="item"><strong>${esc(String(x.action || "").replaceAll("_"," "))}</strong>
+      <p class="muted">${esc(x.details)}</p>
+      <span class="muted">${esc(new Date(x.created_at).toLocaleString())}</span></div>
+    `).join("") : "No activity yet.";
+  } catch (error) {
+    if (currentUser) {
+      $("status").textContent = "● API connection failed";
+      $("status").style.color = "#fb7185";
+      console.error(error);
+    }
+  }
+}
+
+$("taskForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!currentUser) return;
+
+  const button = $("submit");
+  button.disabled = true;
+  button.textContent = "Creating...";
+
+  try {
+    const result = await api("/api/tasks", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({
+        title: $("title").value.trim(),
+        description: $("description").value.trim(),
+        priority: $("priority").value
+      })
+    });
+
+    if (!currentUser) return;
+    $("taskForm").reset();
+    alert("Task #" + result.task_id + " created successfully.");
+    await refresh();
+  } catch (error) {
+    if (currentUser) alert(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Create Task";
+  }
+});
+
+$("tasks").addEventListener("click", async event => {
+ const button=event.target.closest("button[data-task-action]"); if(!button||!currentUser)return;
+ const id=Number(button.dataset.taskId), action=button.dataset.taskAction;
+ try {
+  if(action==="edit"){
+   const title=prompt("Task title:"); if(title===null)return;
+   const description=prompt("Task description:"); if(description===null)return;
+   const priority=prompt("Priority: low, medium, high, urgent","medium"); if(priority===null)return;
+   await api("/api/tasks/"+id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:title.trim(),description:description.trim(),priority:priority.trim().toLowerCase()})});
+   alert("Task updated."); await refresh();
+  } else if(action==="delete"){
+   if(!confirm("Delete task #"+id+"? This cannot be undone."))return;
+   await api("/api/tasks/"+id,{method:"DELETE"}); alert("Task deleted."); await refresh();
+  }
+ }catch(error){if(currentUser)alert(error.message);}
+});
+$("tasks").addEventListener("change",async event=>{
+ const select=event.target.closest('select[data-task-action="status"]'); if(!select||!currentUser)return;
+ try{await api("/api/tasks/"+Number(select.dataset.taskId)+"/status",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:select.value})});await refresh();}
+ catch(error){if(currentUser){alert(error.message);await refresh();}}
+});
+
+function githubItem(title, description, url, meta) {
+  return '<div class="github-item"><strong><a class="github-link" href="' +
+    esc(url) + '" target="_blank" rel="noopener noreferrer">' +
+    esc(title) + '</a></strong><p class="muted">' +
+    esc(description || '') + '</p><span class="muted">' +
+    esc(meta || '') + '</span></div>';
+}
+
+async function refreshGitHub() {
+  if (!currentUser || currentUser.role !== "admin") return;
+
+  const status = $("githubStatus");
+
+  try {
+    const results = await Promise.all([
+      api("/api/github/repository"),
+      api("/api/github/commits?limit=5"),
+      api("/api/github/issues?limit=5"),
+      api("/api/github/pull-requests?limit=5")
+    ]);
+
+    if (!currentUser || currentUser.role !== "admin") return;
+
+    const repo = results[0].repository;
+    const commits = results[1].commits || [];
+    const issues = results[2].issues || [];
+    const pulls = results[3].pull_requests || [];
+
+    $("githubRepository").innerHTML =
+      '<p><strong><a class="github-link" href="' + esc(repo.html_url) +
+      '" target="_blank" rel="noopener noreferrer">' +
+      esc(repo.full_name) + '</a></strong></p>' +
+      '<p class="muted">' + esc(repo.description || "No description") + '</p>' +
+      '<div class="github-metrics">' +
+      '<div class="github-metric">Stars<strong>' + esc(repo.stars) + '</strong></div>' +
+      '<div class="github-metric">Forks<strong>' + esc(repo.forks) + '</strong></div>' +
+      '<div class="github-metric">Open issues<strong>' + esc(repo.open_issues) + '</strong></div>' +
+      '<div class="github-metric">Visibility<strong>' + (repo.private ? "Private" : "Public") + '</strong></div>' +
+      '</div>';
+
+    $("githubCommits").innerHTML = commits.length
+      ? commits.map(c => githubItem(
+          (c.commit && c.commit.message || "Commit").split("\n")[0],
+          c.commit && c.commit.author ? c.commit.author.name : "",
+          c.html_url,
+          (c.author && c.author.login ? c.author.login : "Contributor") +
+          " · " + (c.commit && c.commit.author ? c.commit.author.date : "")
+        )).join("")
+      : "No commits found.";
+
+    $("githubIssues").innerHTML = issues.length
+      ? issues.map(i => githubItem(
+          "#" + i.number + " · " + i.title,
+          i.body || "No description", i.html_url, i.state
+        )).join("")
+      : "No issues found.";
+
+    $("githubPulls").innerHTML = pulls.length
+      ? pulls.map(i => githubItem(
+          "#" + i.number + " · " + i.title,
+          i.body || "No description", i.html_url, i.state
+        )).join("")
+      : "No pull requests found.";
+
+    status.textContent = "Connected · Live GitHub data loaded successfully.";
+    status.className = "status";
+    $("githubUpdated").textContent =
+      "Updated " + new Date().toLocaleTimeString();
+  } catch (error) {
+    if (!currentUser || currentUser.role !== "admin") return;
+    status.textContent = "GitHub data unavailable: " + error.message;
+    status.className = "github-error";
+    $("githubUpdated").textContent = "Refresh failed";
+    console.error("GitHub dashboard error:", error);
+  }
+}
+
+function addAIMessage(role, text) {
+  const container = $("aiMessages");
+  const message = document.createElement("div");
+  message.className = "ai-message " + role;
+
+  const label = document.createElement("div");
+  label.className = "ai-message-label";
+  label.textContent = role === "user" ? "You" : "AgentOps AI";
+
+  const content = document.createElement("div");
+  content.textContent = String(text || "");
+
+  message.appendChild(label);
+  message.appendChild(content);
+  container.appendChild(message);
+  container.scrollTop = container.scrollHeight;
+}
+
+async function sendAIMessage(text) {
+  const message = String(text || "").trim();
+  if (!message || !currentUser) return;
+
+  const button = $("aiSend");
+  const input = $("aiMessage");
+  const status = $("aiChatStatus");
+
+  addAIMessage("user", message);
+  input.value = "";
+  button.disabled = true;
+  button.textContent = "Thinking...";
+  status.textContent = "AgentOps is analyzing your data...";
+
+  try {
+    const data = await api("/api/ai/chat", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({message})
+    });
+
+    if (!currentUser) return;
+    addAIMessage("assistant", data.reply || "The AI returned an empty response.");
+    status.textContent = "Response received · " + (data.model || "Gemini");
+  } catch (error) {
+    if (currentUser) {
+      addAIMessage("assistant", "I couldn't complete that request. " + error.message);
+      status.textContent = "Connection error. Please try again.";
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = "Send message";
+    input.focus();
+  }
+}
+
+$("aiChatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  sendAIMessage($("aiMessage").value);
+});
+
+document.querySelectorAll("[data-ai-prompt]").forEach(button => {
+  button.addEventListener("click", () => {
+    sendAIMessage(button.getAttribute("data-ai-prompt"));
+  });
+});
+
+async function checkExistingSession() {
+  showAuth();
+
+  try {
+    const response = await fetch("/api/auth/me", {
+      credentials: "same-origin"
+    });
+
+    if (!response.ok) {
+      $("status").textContent = "Please sign in";
+      return;
+    }
+
+    const data = await response.json();
+    const user = data.user || data;
+
+    const csrfResponse = await fetch("/api/auth/csrf", {
+      credentials: "same-origin"
+    });
+
+    const csrfData = await csrfResponse.json();
+    if (!csrfResponse.ok || !csrfData.csrf_token) {
+      throw new Error("Could not renew the security token. Please sign in again.");
+    }
+
+    currentUser = user;
+    csrfToken = csrfData.csrf_token;
+    showDashboard(user);
+
+    addAIMessage(
+      "assistant",
+      "Welcome back! I can analyze your tasks and recent activity in your private workspace. What would you like to investigate?"
+    );
+
+    await refresh();
+    if (currentUser && currentUser.role === "admin") {
+      await refreshGitHub();
+    }
+  } catch (error) {
+    console.error("Session check failed:", error);
+    showAuth("Please sign in to continue.");
+  }
+}
+
+checkExistingSession();
+
+</script>
+</body>
+</html>
